@@ -1,0 +1,15 @@
+# Environment & Kredensial Rahasia
+.env
+
+# Virtual Environment Python
+venv/
+.venv/
+
+# Cache Python & IDE
+__pycache__/
+*.py[cod]
+.vscode/
+
+# Abaikan semua PDF kecuali 1 sampel PP352021.pdf (hapus tanda '!' jika ingin mengabaikan semua PDF)
+data/raw_pdfs/*.pdf
+!data/raw_pdfs/PP352021.pdf
