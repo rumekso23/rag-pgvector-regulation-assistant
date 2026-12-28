@@ -1,22 +1,22 @@
 [
   {
     "question": "Berapa jangka waktu maksimal perjanjian kerja waktu tertentu (PKWT)?",
-    "expected_page": 6,
+    "expected_page": 7,
     "topic": "Jangka waktu PKWT (Pasal 8)"
   },
   {
     "question": "Apa saja syarat pemberian uang kompensasi bagi pekerja PKWT?",
-    "expected_page": 9,
+    "expected_page": 11,
     "topic": "Uang kompensasi PKWT (Pasal 15)"
   },
   {
     "question": "Bagaimana cara menghitung uang kompensasi jika masa kerja kontrak kurang dari 1 tahun?",
-    "expected_page": 10,
+    "expected_page": 12,
     "topic": "Besaran uang kompensasi (Pasal 16)"
   },
   {
     "question": "Berapa batas maksimal jam kerja lembur dalam satu hari dan satu minggu?",
-    "expected_page": 16,
+    "expected_page": 17,
     "topic": "Waktu kerja lembur (Pasal 26)"
   },
   {
