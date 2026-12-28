@@ -1,0 +1,52 @@
+[
+  {
+    "question": "Berapa jangka waktu maksimal perjanjian kerja waktu tertentu (PKWT)?",
+    "expected_page": 6,
+    "topic": "Jangka waktu PKWT (Pasal 8)"
+  },
+  {
+    "question": "Apa saja syarat pemberian uang kompensasi bagi pekerja PKWT?",
+    "expected_page": 9,
+    "topic": "Uang kompensasi PKWT (Pasal 15)"
+  },
+  {
+    "question": "Bagaimana cara menghitung uang kompensasi jika masa kerja kontrak kurang dari 1 tahun?",
+    "expected_page": 10,
+    "topic": "Besaran uang kompensasi (Pasal 16)"
+  },
+  {
+    "question": "Berapa batas maksimal jam kerja lembur dalam satu hari dan satu minggu?",
+    "expected_page": 16,
+    "topic": "Waktu kerja lembur (Pasal 26)"
+  },
+  {
+    "question": "Bagaimana perhitungan tarif upah lembur pada jam pertama dan jam berikutnya?",
+    "expected_page": 19,
+    "topic": "Upah kerja lembur (Pasal 31)"
+  },
+  {
+    "question": "Bagaimana menentukan waktu kerja lembur bagi pekerja?",
+    "expected_page": 3,
+    "topic": "Ketentuan Umum (Pasal 1)"
+  },
+  {
+    "question": "Bagaimana mentukan upah lembur perjam?",
+    "expected_page": 20,
+    "topic": "Upah kerja lembur (Pasal 32)"
+  },
+  {
+    "question": "Berapa uang pesangon yang diterima pekerja / buruh?",
+    "expected_page": 25,
+    "topic": "Hak Akibat Pemutusan Hubungan Kerja (Pasal 40)"
+  },
+  {
+    "question": "Apa perbedaan uang pesangon dengan uang penghargaan masa kerja?",
+    "expected_page": 26,
+    "topic": "Hak Akibat Pemutusan Hubungan Kerja (Pasal 40)"
+  },
+  {
+    "question": "Jelaskan golongan pekerja yang tidak dapat upah lembur?",
+    "expected_page": 17,
+    "topic": "Waktu kerja lembur (Pasal 27)"
+  }
+]
