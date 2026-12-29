@@ -1,6 +1,11 @@
 from google.genai import types
 from src.config import ai_client, EMBEDDING_MODEL, CHAT_MODEL, get_db_connection
 
+# Ambang batas jarak kosinus (cosine distance) hasil kalibrasi Sesi 3.1
+# - Pertanyaan relevan (PP 35/2021): 0.1974 - 0.2625
+# - Pertanyaan jebakan (Out-of-Domain): 0.3890 - 0.4318
+DEFAULT_DISTANCE_THRESHOLD = 0.33
+
 SYSTEM_PROMPT = """Anda adalah asisten analisis regulasi dan dokumen resmi yang akurat.
 Aturan wajib dalam menjawab:
 1. Jawab pertanyaan HANYA berdasarkan potongan dokumen (KONTEKS) yang diberikan di bawah ini.
@@ -15,7 +20,7 @@ Aturan wajib dalam menjawab:
 # Tujuan: Mengubah kalimat pertanyaan user menjadi 768 angka koordinat (vektor)
 #         menggunakan mode RETRIEVAL_QUERY agar cocok dicocokkan dengan dokumen.
 # Dipanggil oleh:
-#   - src/retriever.py -> di awal fungsi hybrid_search() (baris 34)
+#   - src/retriever.py -> di awal fungsi hybrid_search()
 # ==============================================================================
 def embed_query(query_text: str) -> list[float]:
     response = ai_client.models.embed_content(
@@ -30,14 +35,21 @@ def embed_query(query_text: str) -> list[float]:
 
 
 # ==============================================================================
-# FUNCTION: hybrid_search(query_text, top_k)
+# FUNCTION: hybrid_search(query_text, top_k, max_distance)
 # Tujuan: Mencari top_k (default 5) potongan halaman paling relevan di PostgreSQL
 #         dengan menggabungkan skor jarak vektor (<=>) dan kata kunci (tsvector)
-#         melalui rumus Reciprocal Rank Fusion (RRF).
+#         melalui rumus Reciprocal Rank Fusion (RRF), serta menyaring hasil
+#         berdasarkan similarity threshold (max_distance) agar pertanyaan di luar
+#         dokumen langsung mengembalikan daftar kosong [].
 # Dipanggil oleh:
-#   - src/retriever.py -> di awal fungsi ask_rag() (baris 95)
+#   - src/retriever.py -> di awal fungsi ask_rag()
+#   - tests/evaluate.py & tests/check_threshold.py
 # ==============================================================================
-def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
+def hybrid_search(
+    query_text: str,
+    top_k: int = 5,
+    max_distance: float = DEFAULT_DISTANCE_THRESHOLD,
+) -> list[dict]:
     # [CALL] Memanggil embed_query() untuk mendapatkan vektor dari pertanyaan user
     query_vec = embed_query(query_text)
 
@@ -48,6 +60,7 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
             (c.embedding <=> %s::vector) AS cosine_distance,
             ROW_NUMBER() OVER (ORDER BY c.embedding <=> %s::vector) AS rank_semantic
         FROM document_chunks c
+        WHERE (c.embedding <=> %s::vector) <= %s
         ORDER BY c.embedding <=> %s::vector
         LIMIT 20
     ),
@@ -72,9 +85,8 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
         COALESCE(1.0 / (60 + k.rank_keyword), 0.0) AS rrf_score
     FROM document_chunks c
     JOIN documents d ON c.doc_id = d.doc_id
-    LEFT JOIN semantic_search s ON c.chunk_id = s.chunk_id
+    JOIN semantic_search s ON c.chunk_id = s.chunk_id
     LEFT JOIN keyword_search k ON c.chunk_id = k.chunk_id
-    WHERE s.chunk_id IS NOT NULL OR k.chunk_id IS NOT NULL
     ORDER BY rrf_score DESC
     LIMIT %s;
     """
@@ -83,7 +95,17 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                sql, (query_vec, query_vec, query_vec, query_text, query_text, top_k)
+                sql,
+                (
+                    query_vec,
+                    query_vec,
+                    query_vec,
+                    max_distance,
+                    query_vec,
+                    query_text,
+                    query_text,
+                    top_k,
+                ),
             )
             rows = cur.fetchall()
 
@@ -106,13 +128,14 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
 # FUNCTION: ask_rag(question, top_k)
 # Tujuan: Fungsi orkestrator utama untuk menjawab pertanyaan:
 #         1. Mengambil 5 halaman referensi terbaik lewat hybrid_search()
-#         2. Merakit potongan halaman tersebut menjadi satu blok KONTEKS DOKUMEN
-#         3. Mengirim konteks + pertanyaan + SYSTEM_PROMPT ke Gemini Chat
-#         4. Mengembalikan jawaban akhir beserta daftar sumber rujukannya
+#         2. Jika kosong (gagal lolos threshold), langsung tolak (0 token LLM)
+#         3. Merakit potongan halaman tersebut menjadi satu blok KONTEKS DOKUMEN
+#         4. Mengirim konteks + pertanyaan + SYSTEM_PROMPT ke Gemini Chat
+#         5. Mengembalikan jawaban akhir beserta daftar sumber rujukannya
 # Dipanggil oleh:
 #   - src/retriever.py -> di dalam loop terminal 'while True:' saat user mengetik
-#                         pertanyaan (baris 138), dan nantinya akan dipanggil oleh
-#                         UI Streamlit (app.py) atau FastAPI (api.py).
+#                         pertanyaan, dan nantinya akan dipanggil oleh UI
+#                         Streamlit (app.py) atau FastAPI (api.py).
 # ==============================================================================
 def ask_rag(question: str, top_k: int = 5) -> dict:
     # [CALL] Memanggil hybrid_search() untuk mencari rujukan di PostgreSQL
@@ -120,7 +143,7 @@ def ask_rag(question: str, top_k: int = 5) -> dict:
 
     if not contexts:
         return {
-            "answer": "Maaf, tidak ditemukan dokumen yang relevan di database.",
+            "answer": "Maaf, informasi tersebut tidak ditemukan dalam dokumen rujukan yang tersedia. (Ditolak oleh Similarity Threshold — 0 token LLM terpakai)",
             "sources": [],
         }
 
@@ -169,5 +192,5 @@ if __name__ == "__main__":
         print("\n--- RUJUKAN YANG DITEMUKAN ---")
         for src in result["sources"]:
             print(
-                f"- {src['file_name']} (Hal. {src['page_number']}) | Skor RRF: {src['rrf_score']:.4f}"
+                f"- {src['file_name']} (Hal. {src['page_number']}) | Dist: {src['cosine_distance']:.4f} | Skor RRF: {src['rrf_score']:.4f}"
             )
