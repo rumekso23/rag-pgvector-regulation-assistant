@@ -8,11 +8,11 @@ Proyek ini dirancang dengan fokus pada arsitektur *data pipeline* yang idempoten
 
 ## Fitur Utama
 
-* **Incremental & Idempotent ETL (`src/ingest.py`):** Menghitung sidik jari biner (**SHA-256 hash**) pada setiap file PDF sebelum diproses untuk mencegah duplikasi data maupun pemborosan kuota API *embedding*.
-* **Layout-Aware PDF Parsing:** Menggunakan `pymupdf4llm` untuk mengekstrak teks dan struktur tabel dari dokumen PDF menjadi format Markdown bersih per halaman dengan pelacakan nomor halaman yang presisi.
-* **Database-Native Hybrid Search (`src/retriever.py`):** Menjalankan pencarian kemiripan kosinus vektor (`HNSW` index) dan pencarian kata kunci eksak bahasa Indonesia (`GIN` index) secara paralel dalam satu kueri SQL CTE, lalu menggabungkan peringkatnya dengan **Reciprocal Rank Fusion (RRF)**.
-* **Grounded Generation & Citation Guardrails:** Membatasi model bahasa (`gemini-3.5-flash-lite`) agar hanya menjawab berdasarkan konteks dokumen yang ditemukan di database dan wajib menyertakan sitasi `[Sumber: nama_file, Hal. X]`.
-* **Automated Retrieval Evaluation (`tests/evaluate.py`):** Skrip evaluasi kuantitatif berbasis *golden dataset* untuk mengukur performa akurasi mesin pencari (`Hit Rate @3`, `Hit Rate @5`, dan `MRR`) tanpa biaya token LLM chat.
+- **Incremental & Idempotent ETL (`src/ingest.py`):** Menghitung sidik jari biner (**SHA-256 hash**) pada setiap file PDF sebelum diproses untuk mencegah duplikasi data maupun pemborosan kuota API *embedding*.
+- **Layout-Aware PDF Parsing:** Menggunakan `pymupdf4llm` untuk mengekstrak teks dan struktur tabel dari dokumen PDF menjadi format Markdown bersih per halaman dengan pelacakan nomor halaman yang presisi.
+- **Database-Native Hybrid Search (`src/retriever.py`):** Menjalankan pencarian kemiripan kosinus vektor (`HNSW` index) dan pencarian kata kunci eksak bahasa Indonesia (`GIN` index) secara paralel dalam satu kueri SQL CTE, lalu menggabungkan peringkatnya dengan **Reciprocal Rank Fusion (RRF)**.
+- **Grounded Generation & Citation Guardrails:** Membatasi model bahasa (`gemini-3.5-flash-lite`) agar hanya menjawab berdasarkan konteks dokumen yang ditemukan di database dan wajib menyertakan sitasi `[Sumber: nama_file, Hal. X]`.
+- **Automated Retrieval Evaluation (`tests/evaluate.py`):** Skrip evaluasi kuantitatif berbasis *golden dataset* untuk mengukur performa akurasi mesin pencari (`Hit Rate @3`, `Hit Rate @5`, dan `MRR`) tanpa biaya token LLM chat.
 
 ---
 
@@ -20,10 +20,19 @@ Proyek ini dirancang dengan fokus pada arsitektur *data pipeline* yang idempoten
 
 Pengujian dilakukan menggunakan **10 pertanyaan uji** (`tests/golden_dataset.json`) terhadap dokumen **PP No. 35 Tahun 2021** (56 halaman).
 
+### Perbandingan *Apple-to-Apple* (Golden Dataset Terkoreksi)
+
 | Iterasi / Strategi Chunking | Hit Rate @3 | Hit Rate @5 | MRR | Catatan |
 | :--- | :---: | :---: | :---: | :--- |
-| **Sesi 1 — Baseline** (`page-level chunking`) | **50.0%** | **60.0%** | **0.420** | 1 halaman penuh dijadikan 1 vektor |
-| **Sesi 2 — Planned** (`pasal-level chunking`) | *TBD* | *TBD* | *TBD* | Pemotongan berbasis struktur Pasal |
+| **Sesi 1.1 — Baseline** (`page-level chunking`) | **8/10 (80.0%)** | **8/10 (80.0%)** | **0.750** | **Pemenang saat ini.** 1 halaman penuh = 1 vektor; 7 soal langsung HIT @1 |
+| **Sesi 2.2 — Experiment** (`pasal-level chunking`) | 6/10 (60.0%) | 6/10 (60.0%) | 0.550 | Pemotongan per Pasal dengan Regex ketat & pembersihan *header/footer* |
+
+> **Catatan Riwayat Benchmark:** Sebelum koreksi nomor halaman fisik pada `golden_dataset.json`, skor awal tercatat: Sesi 1 (`page-level`) = HR@3 50.0%, HR@5 60.0%, MRR 0.420; Sesi 2.1 (`pasal-level` awal) = HR@3 40.0%, HR@5 50.0%, MRR 0.375; Sesi 2.2 (`pasal-level` ketat) = HR@3 50.0%, HR@5 50.0%, MRR 0.383.
+
+### Analisis Teknis
+- **Mengapa `page-level` (80%) unggul atas `pasal-level` (60%) pada metrik halaman?** Pada Sesi 2.2, tiga soal (`Pasal 8` Hal. 7, `Pasal 16` Hal. 12, dan `Pasal 40` Hal. 25) sebenarnya sudah berhasil ditemukan di **peringkat #1**, tetapi karena isi pasalnya melintasi batas halaman PDF, `page_number` yang tercatat bergeser +1 halaman (`8`, `13`, `26`).
+- **Tantangan `Pasal 1` (Ketentuan Umum):** Satu-satunya *miss* murni di kedua strategi terjadi pada pertanyaan definisi waktu kerja lembur (`Pasal 1`, Hal. 3), karena vektornya kalah spesifik dibanding pasal operasional lembur (`Pasal 26–27`, Hal. 17).
+- **Iterasi Berikutnya (Sesi 3):** Tuning bobot **RRF** di `src/retriever.py`, memfilter bagian *Penjelasan* (`Hal. 41–56`) agar tidak mengganggu peringkat batang tubuh utama, serta menambahkan evaluasi berbasis nomor Pasal.
 
 ---
 
