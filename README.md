@@ -9,7 +9,7 @@ Proyek ini dirancang dengan fokus pada arsitektur *data pipeline* yang idempoten
 ## Fitur Utama
 
 - **Incremental & Idempotent ETL (`src/ingest.py`):** Menghitung sidik jari biner (**SHA-256 hash**) pada setiap file PDF sebelum diproses untuk mencegah duplikasi data maupun pemborosan kuota API *embedding*.
-- **Layout-Aware PDF Parsing:** Menggunakan `pymupdf4llm` untuk mengekstrak teks dan struktur tabel dari dokumen PDF menjadi format Markdown bersih per halaman dengan pelacakan nomor halaman yang presisi.
+- **Layout-Aware PDF Parsing:** Menggunakan `pymupdf4llm` untuk mengekstrak teks dan struktur tabel dari dokumen PDF menjadi format Markdown bersih dengan pelacakan nomor halaman asli untuk sitasi.
 - **Database-Native Hybrid Search (`src/retriever.py`):** Menjalankan pencarian kemiripan kosinus vektor (`HNSW` index) dan pencarian kata kunci eksak bahasa Indonesia (`GIN` index) secara paralel dalam satu kueri SQL CTE, lalu menggabungkan peringkatnya dengan **Reciprocal Rank Fusion (RRF)**.
 - **Grounded Generation & Citation Guardrails:** Membatasi model bahasa (`gemini-3.5-flash-lite`) agar hanya menjawab berdasarkan konteks dokumen yang ditemukan di database dan wajib menyertakan sitasi `[Sumber: nama_file, Hal. X]`.
 - **Automated Retrieval Evaluation (`tests/evaluate.py`):** Skrip evaluasi kuantitatif berbasis *golden dataset* untuk mengukur performa akurasi mesin pencari (`Hit Rate @3`, `Hit Rate @5`, dan `MRR`) tanpa biaya token LLM chat.
@@ -22,11 +22,15 @@ Pengujian dilakukan menggunakan **10 pertanyaan uji** (`tests/golden_dataset.jso
 
 | Iterasi / Strategi Chunking | Hit Rate @3 | Hit Rate @5 | MRR | Catatan |
 | :--- | :---: | :---: | :---: | :--- |
-| **Sesi 1.3 — Baseline** (`page-level chunking`) | **8/10 (80.0%)** | **8/10 (80.0%)** | **0.750** | 1 halaman penuh = 1 vektor; 7 soal `HIT @1`, 1 soal `HIT @2`, 2 soal `MISS` |
+| **Sesi 1.3 — Baseline** (`page-level chunking`) | **8/10 (80.0%)** | **8/10 (80.0%)** | **0.750** | 1 halaman penuh = 1 vektor; 7 soal `HIT @1`, 1 soal `HIT @2`, 2 soal `MISS` (`#6`, `#8`) |
+| **Sesi 2.3 — Experiment** (`pasal-level chunking`) | **8/10 (80.0%)** | **8/10 (80.0%)** | **0.750** | Pemotongan per Pasal (Regex ketat + pembersihan *header/footer*); 7 soal `HIT @1`, 1 soal `HIT @2`, 2 soal `MISS` (`#3`, `#6`) |
 
-### Analisis Singkat
-- **Kekuatan Baseline:** Strategi `page-level chunking` dikombinasikan dengan *Hybrid Search (RRF)* mampu menempatkan **7 dari 10 pertanyaan** tepat di peringkat **#1** (`Pasal 8`, `Pasal 15`, `Pasal 16`, `Pasal 26`, `Pasal 32`, `Pasal 40` perbedaan pesangon, dan `Pasal 27`), serta 1 pertanyaan di peringkat **#2** (`Pasal 31`).
-- **Area Perbaikan:** Dua soal yang `MISS` terjadi pada pertanyaan definisi waktu kerja lembur (`Pasal 1`, Hal. 3) yang kalah spesifik dibanding pasal operasional lembur (`Pasal 26–27`, Hal. 17), serta pertanyaan umum besaran uang pesangon (`Pasal 40`, Hal. 25–26) yang tersaing oleh bagian *Penjelasan* (`Hal. 56`) dan pasal turunan (`Hal. 28–37`).
+### Analisis Perbandingan
+- **Performa Imbang (80.0% / MRR 0.750):** Kedua strategi menghasilkan akurasi yang setara secara keseluruhan, namun dengan keunggulan yang berbeda:
+  - Pada **Sesi 2.3 (`pasal-level`)**, pertanyaan besaran uang pesangon (`#8`, `Pasal 40`) berhasil naik menjadi **`HIT @1`** (di Sesi 1.3 sebelumnya `MISS` karena tersaing halaman *Penjelasan* `56` dan pasal turunan lain).
+  - Satu-satunya soal yang bergeser menjadi `MISS` di Sesi 2.3 adalah `#3` (`Pasal 16`), karena pasalnya tergabung lintas halaman sehingga tercatat di `Hal. 13` (peringkat #1) sementara `expected_pages` di dataset menargetkan `[12]`.
+- **Tantangan Bersama (`#6` — `Pasal 1` Ketentuan Umum):** Kedua strategi sama-sama `MISS` pada pertanyaan definisi waktu kerja lembur (`Pasal 1`, Hal. 3), karena bobot semantik dan kepadatan katanya kalah spesifik dibanding pasal operasional lembur (`Pasal 26–32`, Hal. 17–20).
+- **Rencana Sesi 3 (`src/retriever.py`):** Menambahkan filter/penurunan prioritas untuk bagian **Penjelasan** (`section_title NOT ILIKE 'Penjelasan%'`) agar tidak mencuri slot Top-5, serta melakukan *tuning* bobot **RRF** (*Semantic* vs *Keyword*).
 
 ---
 
@@ -36,7 +40,7 @@ Alur kerja dibagi menjadi dua jalur terpisah antara pemrosesan dokumen (*offline
 
 ### 1. Jalur Offline — Data Ingestion Pipeline
 1. **Extract & Deduplicate:** Memindai folder `data/raw_pdfs/`, menghitung SHA-256 hash, dan memvalidasi ke tabel `documents`.
-2. **Transform & Chunk:** Mengonversi halaman PDF menjadi Markdown terstruktur.
+2. **Transform & Chunk:** Mengonversi halaman PDF menjadi Markdown terstruktur (mendukung mode `page-level` maupun `pasal-level`).
 3. **Embed & Load:** Mengubah setiap potongan teks menjadi vektor 768 dimensi (`gemini-embedding-001` dengan mode `RETRIEVAL_DOCUMENT`) dan menyimpannya secara atomik ke tabel `document_chunks`.
 
 ### 2. Jalur Online — Hybrid Retrieval & Generation
