@@ -45,6 +45,7 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
     WITH semantic_search AS (
         SELECT 
             c.chunk_id,
+            (c.embedding <=> %s::vector) AS cosine_distance,
             ROW_NUMBER() OVER (ORDER BY c.embedding <=> %s::vector) AS rank_semantic
         FROM document_chunks c
         ORDER BY c.embedding <=> %s::vector
@@ -66,6 +67,7 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
         c.page_number,
         c.section_title,
         c.content,
+        COALESCE(s.cosine_distance, 1.0) AS cosine_distance,
         COALESCE(1.0 / (60 + s.rank_semantic), 0.0) + 
         COALESCE(1.0 / (60 + k.rank_keyword), 0.0) AS rrf_score
     FROM document_chunks c
@@ -81,7 +83,7 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                sql, (query_vec, query_vec, query_text, query_text, top_k)
+                sql, (query_vec, query_vec, query_vec, query_text, query_text, top_k)
             )
             rows = cur.fetchall()
 
@@ -93,7 +95,8 @@ def hybrid_search(query_text: str, top_k: int = 5) -> list[dict]:
                 "page_number": row[1],
                 "section_title": row[2],
                 "content": row[3],
-                "rrf_score": float(row[4]),
+                "cosine_distance": float(row[4]),
+                "rrf_score": float(row[5]),
             }
         )
     return results

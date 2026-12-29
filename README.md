@@ -32,6 +32,17 @@ Pengujian dilakukan menggunakan **10 pertanyaan uji** (`tests/golden_dataset.jso
 - **Tantangan Bersama (`#6` — `Pasal 1` Ketentuan Umum):** Kedua strategi sama-sama `MISS` pada pertanyaan definisi waktu kerja lembur (`Pasal 1`, Hal. 3), karena bobot semantik dan kepadatan katanya kalah spesifik dibanding pasal operasional lembur (`Pasal 26–32`, Hal. 17–20).
 - **Rencana Sesi 3 (`src/retriever.py`):** Menambahkan filter/penurunan prioritas untuk bagian **Penjelasan** (`section_title NOT ILIKE 'Penjelasan%'`) agar tidak mencuri slot Top-5, serta melakukan *tuning* bobot **RRF** (*Semantic* vs *Keyword*).
 
+### Kalibrasi Similarity Threshold (Sesi 3.1 — `src/retriever.py`)
+Pengukuran *cosine distance* (`<=>`) dilakukan menggunakan `tests/check_threshold.py` terhadap 10 pertanyaan relevan (`tests/golden_dataset.json`) dan 5 pertanyaan jebakan di luar dokumen **PP No. 35 Tahun 2021**:
+
+| Kelompok Pertanyaan Uji | Rentang *Cosine Distance* (`<=>`) | Nilai Batas |
+| :--- | :---: | :---: |
+| **Kelompok A — Relevan** (PP 35/2021, 10 soal) | `0.1974` – `0.2625` | Terjauh: **`0.2625`** |
+| **Kelompok B — Jebakan** (*Out-of-Domain*, 5 soal) | `0.3890` – `0.4318` | Terdekat: **`0.3890`** |
+
+- **Celah Aman (*Gap*):** `0.1265` (tanpa *overlap*).
+- **Rekomendasi Threshold:** **`0.33`** (titik tengah matematis `0.3257`, dibulatkan ke atas untuk memberi ruang variasi bahasa sehari-hari).
+
 ---
 
 ## Arsitektur Sistem
