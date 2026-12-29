@@ -1,52 +1,62 @@
 [
   {
     "question": "Berapa jangka waktu maksimal perjanjian kerja waktu tertentu (PKWT)?",
-    "expected_page": 7,
+    "expected_pages": [7, 8],
+    "expected_section": "Pasal 8",
     "topic": "Jangka waktu PKWT (Pasal 8)"
   },
   {
     "question": "Apa saja syarat pemberian uang kompensasi bagi pekerja PKWT?",
-    "expected_page": 11,
+    "expected_pages": [11],
+    "expected_section": "Pasal 15",
     "topic": "Uang kompensasi PKWT (Pasal 15)"
   },
   {
     "question": "Bagaimana cara menghitung uang kompensasi jika masa kerja kontrak kurang dari 1 tahun?",
-    "expected_page": 12,
+    "expected_pages": [12],
+    "expected_section": "Pasal 16",
     "topic": "Besaran uang kompensasi (Pasal 16)"
   },
   {
     "question": "Berapa batas maksimal jam kerja lembur dalam satu hari dan satu minggu?",
-    "expected_page": 17,
+    "expected_pages": [17],
+    "expected_section": "Pasal 26",
     "topic": "Waktu kerja lembur (Pasal 26)"
   },
   {
     "question": "Bagaimana perhitungan tarif upah lembur pada jam pertama dan jam berikutnya?",
-    "expected_page": 19,
+    "expected_pages": [18, 19],
+    "expected_section": "Pasal 31",
     "topic": "Upah kerja lembur (Pasal 31)"
   },
   {
     "question": "Bagaimana menentukan waktu kerja lembur bagi pekerja?",
-    "expected_page": 3,
+    "expected_pages": [3],
+    "expected_section": "Pasal 1",
     "topic": "Ketentuan Umum (Pasal 1)"
   },
   {
     "question": "Bagaimana mentukan upah lembur perjam?",
-    "expected_page": 20,
+    "expected_pages": [20],
+    "expected_section": "Pasal 32",
     "topic": "Upah kerja lembur (Pasal 32)"
   },
   {
     "question": "Berapa uang pesangon yang diterima pekerja / buruh?",
-    "expected_page": 25,
+    "expected_pages": [25, 26],
+    "expected_section": "Pasal 40",
     "topic": "Hak Akibat Pemutusan Hubungan Kerja (Pasal 40)"
   },
   {
     "question": "Apa perbedaan uang pesangon dengan uang penghargaan masa kerja?",
-    "expected_page": 26,
+    "expected_pages": [26],
+    "expected_section": "Pasal 40",
     "topic": "Hak Akibat Pemutusan Hubungan Kerja (Pasal 40)"
   },
   {
     "question": "Jelaskan golongan pekerja yang tidak dapat upah lembur?",
-    "expected_page": 17,
+    "expected_pages": [17],
+    "expected_section": "Pasal 27",
     "topic": "Waktu kerja lembur (Pasal 27)"
   }
 ]
