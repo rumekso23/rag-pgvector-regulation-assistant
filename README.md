@@ -18,21 +18,15 @@ Proyek ini dirancang dengan fokus pada arsitektur *data pipeline* yang idempoten
 
 ## Hasil Evaluasi (Benchmark)
 
-Pengujian dilakukan menggunakan **10 pertanyaan uji** (`tests/golden_dataset.json`) terhadap dokumen **PP No. 35 Tahun 2021** (56 halaman).
-
-### Perbandingan *Apple-to-Apple* (Golden Dataset Terkoreksi)
+Pengujian dilakukan menggunakan **10 pertanyaan uji** (`tests/golden_dataset.json` — format `expected_pages` & `expected_section`) terhadap dokumen **PP No. 35 Tahun 2021** (56 halaman).
 
 | Iterasi / Strategi Chunking | Hit Rate @3 | Hit Rate @5 | MRR | Catatan |
 | :--- | :---: | :---: | :---: | :--- |
-| **Sesi 1.1 — Baseline** (`page-level chunking`) | **8/10 (80.0%)** | **8/10 (80.0%)** | **0.750** | **Pemenang saat ini.** 1 halaman penuh = 1 vektor; 7 soal langsung HIT @1 |
-| **Sesi 2.2 — Experiment** (`pasal-level chunking`) | 6/10 (60.0%) | 6/10 (60.0%) | 0.550 | Pemotongan per Pasal dengan Regex ketat & pembersihan *header/footer* |
+| **Sesi 1.3 — Baseline** (`page-level chunking`) | **8/10 (80.0%)** | **8/10 (80.0%)** | **0.750** | 1 halaman penuh = 1 vektor; 7 soal `HIT @1`, 1 soal `HIT @2`, 2 soal `MISS` |
 
-> **Catatan Riwayat Benchmark:** Sebelum koreksi nomor halaman fisik pada `golden_dataset.json`, skor awal tercatat: Sesi 1 (`page-level`) = HR@3 50.0%, HR@5 60.0%, MRR 0.420; Sesi 2.1 (`pasal-level` awal) = HR@3 40.0%, HR@5 50.0%, MRR 0.375; Sesi 2.2 (`pasal-level` ketat) = HR@3 50.0%, HR@5 50.0%, MRR 0.383.
-
-### Analisis Teknis
-- **Mengapa `page-level` (80%) unggul atas `pasal-level` (60%) pada metrik halaman?** Pada Sesi 2.2, tiga soal (`Pasal 8` Hal. 7, `Pasal 16` Hal. 12, dan `Pasal 40` Hal. 25) sebenarnya sudah berhasil ditemukan di **peringkat #1**, tetapi karena isi pasalnya melintasi batas halaman PDF, `page_number` yang tercatat bergeser +1 halaman (`8`, `13`, `26`).
-- **Tantangan `Pasal 1` (Ketentuan Umum):** Satu-satunya *miss* murni di kedua strategi terjadi pada pertanyaan definisi waktu kerja lembur (`Pasal 1`, Hal. 3), karena vektornya kalah spesifik dibanding pasal operasional lembur (`Pasal 26–27`, Hal. 17).
-- **Iterasi Berikutnya (Sesi 3):** Tuning bobot **RRF** di `src/retriever.py`, memfilter bagian *Penjelasan* (`Hal. 41–56`) agar tidak mengganggu peringkat batang tubuh utama, serta menambahkan evaluasi berbasis nomor Pasal.
+### Analisis Singkat
+- **Kekuatan Baseline:** Strategi `page-level chunking` dikombinasikan dengan *Hybrid Search (RRF)* mampu menempatkan **7 dari 10 pertanyaan** tepat di peringkat **#1** (`Pasal 8`, `Pasal 15`, `Pasal 16`, `Pasal 26`, `Pasal 32`, `Pasal 40` perbedaan pesangon, dan `Pasal 27`), serta 1 pertanyaan di peringkat **#2** (`Pasal 31`).
+- **Area Perbaikan:** Dua soal yang `MISS` terjadi pada pertanyaan definisi waktu kerja lembur (`Pasal 1`, Hal. 3) yang kalah spesifik dibanding pasal operasional lembur (`Pasal 26–27`, Hal. 17), serta pertanyaan umum besaran uang pesangon (`Pasal 40`, Hal. 25–26) yang tersaing oleh bagian *Penjelasan* (`Hal. 56`) dan pasal turunan (`Hal. 28–37`).
 
 ---
 
@@ -79,7 +73,7 @@ rag-pgvector-regulation-assistant/
 │   └── retriever.py          # Mesin Hybrid Search (RRF) dan antarmuka tanya-jawab CLI
 ├── tests/
 │   ├── evaluate.py           # Skrip evaluasi akurasi retrieval (Hit Rate & MRR)
-│   └── golden_dataset.json   # Daftar pertanyaan uji & kunci jawaban halaman
+│   └── golden_dataset.json   # Daftar pertanyaan uji & kunci jawaban (expected_pages & expected_section)
 ├── .env.example              # Template konfigurasi environment variables
 ├── .gitignore
 └── requirements.txt

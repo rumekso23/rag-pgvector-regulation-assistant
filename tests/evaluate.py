@@ -26,17 +26,21 @@ def evaluate(top_k: int = 5):
 
     for idx, item in enumerate(dataset, start=1):
         question = item["question"]
-        expected_page = item["expected_page"]
+        expected_pages = item["expected_pages"]
         topic = item.get("topic", "-")
 
         # Panggil hybrid_search langsung dari src/retriever.py
         results = hybrid_search(question, top_k=top_k)
         returned_pages = [r["page_number"] for r in results]
 
-        # Cek posisi (rank) halaman yang diharapkan
+        # Cek posisi (rank) halaman yang diharapkan (cocokkan salah satu elemen list)
         rank = None
-        if expected_page in returned_pages:
-            rank = returned_pages.index(expected_page) + 1
+        for pos, page in enumerate(returned_pages, start=1):
+            if page in expected_pages:
+                rank = pos
+                break
+
+        if rank is not None:
             if rank <= 3:
                 hit_at_3 += 1
             if rank <= 5:
@@ -46,7 +50,7 @@ def evaluate(top_k: int = 5):
         status = f"HIT @{rank}" if rank else "MISS"
         print(f"[{idx:02d}/{total:02d}] {status:<7} | Topik: {topic}")
         print(f"        Tanya   : {question}")
-        print(f"        Target  : Hal. {expected_page} | Ditemukan: {returned_pages}\n")
+        print(f"        Target  : Hal. {expected_pages} | Ditemukan: {returned_pages}\n")
 
     hit_rate_3 = (hit_at_3 / total) * 100
     hit_rate_5 = (hit_at_5 / total) * 100
